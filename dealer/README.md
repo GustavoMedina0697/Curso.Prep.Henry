@@ -7,6 +7,7 @@ Los agentes están en `.claude/agents/`. Abre una sesión de Claude Code en este
 | Gerencia | `gerente-general` | "Arma mi plan de los próximos 30 días" |
 | Compras | `compras-inventario` | "¿Cuánto pujo por esta van?" |
 | Taller y postventa | `servicio-postventa` | "¿Qué reparo antes de venderla?" |
+| Diagnóstico mecánico | `diagnostico-mecanico` | "Hace tic-tic en frío, ¿qué reviso?" |
 | Ventas | `ventas` | "El cliente dice que está cara" |
 | Marketing | `marketing` | "Haz el anuncio de esta unidad" |
 | F&I | `financiamiento-clientes` | "Estructura este trato con $3,000 de enganche" |

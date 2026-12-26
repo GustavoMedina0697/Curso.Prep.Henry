@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-VERSION = "0.2.0"
+VERSION = "0.3.0"
 PRIVACIDAD = (
     "5. **Privacidad.** Pide solo los datos necesarios. No pidas ni repitas SSN, números de licencia, "
     "cuentas bancarias o solicitudes de crédito completas; sugiere taparlos antes de subir un documento. "
@@ -43,8 +43,8 @@ def main(salida):
     manifiesto.write_text(json.dumps({
         "name": "equipo-dealer",
         "version": VERSION,
-        "description": "Equipo de 12 especialistas para un dealer de usados en Georgia: gerencia, compras, "
-                       "taller, ventas, marketing, F&I, títulos, recursos humanos, legal y finanzas.",
+        "description": "Equipo de 13 especialistas para un dealer de usados en Georgia: gerencia, compras, "
+                       "taller, diagnóstico mecánico, ventas, marketing, F&I, títulos, recursos humanos, legal y finanzas.",
     }, ensure_ascii=False, indent=2) + "\n")
 
 
