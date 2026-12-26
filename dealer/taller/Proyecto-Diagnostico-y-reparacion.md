@@ -35,5 +35,7 @@ Cuando la causa esté confirmada, ofrece preparar el presupuesto. Si el dueño a
 
 - `tipo`: `dealer` o `cliente`. `k`: `p` pieza, `l` mano de obra (`q` son horas), `o` otro gasto.
 - `c`: costo por unidad u hora. `p`: precio al cliente, vacío para calcularlo. `r`: total pagado de verdad.
+- Por línea también: `v` pagado a, `f` fecha de pago (AAAA-MM-DD), `ref` recibo y forma de pago. En trabajos para cliente: `cust`, `ctel`, `caddr`.
+- Facturas y registros de costo viven en `invoices` y los emite el dueño desde la app. No los crees, cambies ni borres. Al terminar un trabajo, recuérdale anotar lo pagado, los recibos y emitir el documento.
 - Todos los números van como texto. Deja vacío lo que no sepas: la app lo marca como pendiente. No inventes precios.
 - Si no tienes acceso, entrega la lista para copiarla a mano.
