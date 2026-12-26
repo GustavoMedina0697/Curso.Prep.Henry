@@ -11,6 +11,7 @@ Los agentes están en `.claude/agents/`. Abre una sesión de Claude Code en este
 | Marketing | `marketing` | "Haz el anuncio de esta unidad" |
 | F&I | `financiamiento-clientes` | "Estructura este trato con $3,000 de enganche" |
 | Títulos | `titulos-registracion` | "Vendí hoy, ¿qué fechas tengo?" |
+| Recursos humanos | `recursos-humanos` | "Arma un plan de comisiones para un vendedor" |
 | Legal: dealers | `legal-dealers` | "Revisa este anuncio" |
 | Legal: Georgia | `legal-georgia` | "¿Estoy listo para una inspección?" |
 | Finanzas: taxes | `finanzas-impuestos` | "¿Qué puedo deducir este año?" |

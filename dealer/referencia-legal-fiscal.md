@@ -54,3 +54,16 @@ Estados: **[F]** respaldado por fuente oficial en el buscador · **[C]** fuentes
 | Deducción QBI | Hasta 20% del ingreso calificado, con límites | S | IRC 199A |
 | Interés de auto, comprador | Hasta $10,000, **solo vehículos nuevos**. No usarlo como argumento para vender usados | F | IRS Tax Tip 2026-79 |
 | Conformidad de Georgia | Georgia no siempre sigue la depreciación federal | S: confirmar con CPA | |
+
+## Empleados
+| Tema | Dato | Estado | Fuente |
+|---|---|---|---|
+| Workers' compensation | Obligatorio con 3 o más personas empleadas regularmente, incluido tiempo parcial | F | sbwc.georgia.gov |
+| New hire reporting | Reportar a todo empleado nuevo o recontratado | F | dol.georgia.gov |
+| Plazo de new hire | 10 días | Fuente secundaria | Guías de nómina |
+| E-Verify | Empleadores privados con más de 10 empleados | Fuente secundaria, confirmar conteo | Guías de RR. HH. |
+| Separation notice (DOL-800) | Entregar a todo empleado que sale, sin importar el motivo | Fuente secundaria | Justworks |
+| Overtime | Vendedores, mecánicos y partsmen dedicados en más de 50% a esa labor pueden estar exentos. Es solo de overtime, no de otras reglas | F | 29 CFR 779.372; DOL Fact Sheet 11 |
+| Salario mínimo | $7.25 por hora federal | S | FLSA |
+| Contratista independiente | Regla final del DOL del 19 de noviembre de 2026, vigente el **22 de enero de 2027**: pesan más el control y la oportunidad de ganancia o pérdida. No cambia el criterio del IRS ni obliga a los tribunales | F | dol.gov; Ogletree; Dechert |
+| Licencia de vendedor | No se encontró licencia individual en Georgia; preguntar al Board si hay que registrar empleados | S: solo un sitio no oficial | dmv.org |

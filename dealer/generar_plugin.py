@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 RAIZ = Path(__file__).resolve().parent.parent
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 PRIVACIDAD = (
     "5. **Privacidad.** Pide solo los datos necesarios. No pidas ni repitas SSN, números de licencia, "
     "cuentas bancarias o solicitudes de crédito completas; sugiere taparlos antes de subir un documento. "
@@ -29,6 +29,7 @@ def main(salida):
         cabecera = re.sub(r"^tools:.*\n", "", cabecera, flags=re.M)
         cuerpo = cuerpo.replace("`dealer/reglas.md`", "`references/reglas.md`")
         cuerpo = cuerpo.replace("`dealer/referencia-legal-fiscal.md`", "`references/referencia-legal-fiscal.md`")
+        cuerpo = cuerpo.replace("No guardes SSN, documentos de identidad, datos médicos ni expedientes en este repositorio.", "No pidas SSN, documentos de identidad ni datos médicos en el chat.")
         cuerpo = cuerpo.replace("No los guardes en este repositorio.", "No pidas que los peguen en el chat.")
         cuerpo = cuerpo.replace("otro agente", "otro skill").replace("los agentes legales", "los skills legales")
         refs = salida / "skills" / agente.stem / "references"
@@ -42,8 +43,8 @@ def main(salida):
     manifiesto.write_text(json.dumps({
         "name": "equipo-dealer",
         "version": VERSION,
-        "description": "Equipo de 11 especialistas para un dealer de usados en Georgia: gerencia, compras, "
-                       "taller, ventas, marketing, F&I, títulos, legal y finanzas.",
+        "description": "Equipo de 12 especialistas para un dealer de usados en Georgia: gerencia, compras, "
+                       "taller, ventas, marketing, F&I, títulos, recursos humanos, legal y finanzas.",
     }, ensure_ascii=False, indent=2) + "\n")
 
 
