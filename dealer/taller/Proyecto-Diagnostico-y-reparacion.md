@@ -22,3 +22,18 @@ Códigos del escáner:
 Reparaciones recientes:
 Herramientas que tengo:
 ```
+
+## App de presupuestos
+La app es el artifact privado "Presupuestos de taller" (código en `dealer/taller/app/index.html`). Búscalo por título con las herramientas de artifacts.
+
+Cuando la causa esté confirmada, ofrece preparar el presupuesto. Si el dueño acepta y tienes acceso a la base de datos del artifact, crea un documento nuevo en `estimates/<id>`. Primero lee toda la colección y usa el siguiente `num`; toma `rate`, `lab`, `mk`, `tax`, `shop`, `tel` y `days` de `settings/main`. Nunca sobrescribas un presupuesto existente sin permiso.
+
+```json
+{"num": 1, "n": "P-001", "tipo": "dealer", "st": "Borrador", "date": "AAAA-MM-DD", "unit": "V-001", "car": "", "mi": "", "issue": "", "note": "", "disc": "", "cont": "", "lang": "es", "shop": "", "tel": "", "rate": "", "lab": "", "mk": "", "tax": "", "days": "15",
+ "lines": [{"k": "p", "d": "Descripción", "q": "1", "c": "", "p": "", "r": ""}]}
+```
+
+- `tipo`: `dealer` o `cliente`. `k`: `p` pieza, `l` mano de obra (`q` son horas), `o` otro gasto.
+- `c`: costo por unidad u hora. `p`: precio al cliente, vacío para calcularlo. `r`: total pagado de verdad.
+- Todos los números van como texto. Deja vacío lo que no sepas: la app lo marca como pendiente. No inventes precios.
+- Si no tienes acceso, entrega la lista para copiarla a mano.
