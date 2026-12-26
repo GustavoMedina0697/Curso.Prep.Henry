@@ -25,3 +25,7 @@ Los agentes orientan y preparan borradores. Un abogado de Georgia y un CPA deben
 ## Usarlos en el chat normal
 
 `python3 dealer/generar_plugin.py <carpeta>` crea el plugin `equipo-dealer` con los mismos especialistas como skills. Sube el número de `VERSION` y vuelve a generarlo cuando cambies un agente, las reglas o la referencia.
+
+## BHPH
+
+`dealer/bhph/` tiene las instrucciones para tres proyectos de Claude, la referencia legal, un borrador de políticas y `BHPH-herramientas.xlsx`. La copia del libro en este repositorio es solo la plantilla: no subas aquí la versión con cuentas reales.
