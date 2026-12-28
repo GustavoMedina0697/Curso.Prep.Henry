@@ -18,6 +18,7 @@ Los agentes están en `.claude/agents/`. Abre una sesión de Claude Code en este
 
 - `reglas.md`: reglas que siguen todos.
 - `referencia-legal-fiscal.md`: datos investigados, con su nivel de confirmación. Revísala cada enero y julio.
+- `automatizacion/`: flujo de n8n que recibe leads y responde por WhatsApp con autorización del dueño.
 
 Los agentes orientan y preparan borradores. Un abogado de Georgia y un CPA deben revisar las decisiones legales y fiscales importantes.
 

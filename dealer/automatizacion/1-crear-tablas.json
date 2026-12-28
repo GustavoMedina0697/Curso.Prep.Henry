@@ -1,0 +1,142 @@
+{
+  "name": "Leads: crear tablas (ejecutar una vez)",
+  "nodes": [
+    {
+      "id": "00000000-0000-4000-8000-000000000001",
+      "parameters": {},
+      "name": "Ejecutar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "leads_mensajes",
+        "columns": {
+          "column": [
+            {
+              "name": "telefono",
+              "type": "string"
+            },
+            {
+              "name": "nombre",
+              "type": "string"
+            },
+            {
+              "name": "direccion",
+              "type": "string"
+            },
+            {
+              "name": "texto",
+              "type": "string"
+            },
+            {
+              "name": "msg_id",
+              "type": "string"
+            },
+            {
+              "name": "canal",
+              "type": "string"
+            },
+            {
+              "name": "fecha",
+              "type": "date"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "name": "Tabla de mensajes",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        220,
+        0
+      ],
+      "executeOnce": true
+    },
+    {
+      "id": "00000000-0000-4000-8000-000000000003",
+      "parameters": {
+        "resource": "table",
+        "operation": "create",
+        "tableName": "leads_inventario",
+        "columns": {
+          "column": [
+            {
+              "name": "stock",
+              "type": "string"
+            },
+            {
+              "name": "vehiculo",
+              "type": "string"
+            },
+            {
+              "name": "precio",
+              "type": "number"
+            },
+            {
+              "name": "millas",
+              "type": "number"
+            },
+            {
+              "name": "detalles",
+              "type": "string"
+            },
+            {
+              "name": "disponible",
+              "type": "boolean"
+            }
+          ]
+        },
+        "options": {
+          "createIfNotExists": true
+        }
+      },
+      "name": "Tabla de inventario",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        440,
+        0
+      ],
+      "executeOnce": true
+    }
+  ],
+  "connections": {
+    "Ejecutar": {
+      "main": [
+        [
+          {
+            "node": "Tabla de mensajes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tabla de mensajes": {
+      "main": [
+        [
+          {
+            "node": "Tabla de inventario",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/New_York"
+  }
+}
