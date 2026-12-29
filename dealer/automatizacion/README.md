@@ -1,6 +1,6 @@
 # Leads a WhatsApp con tu autorización (n8n)
 
-Cliente escribe por WhatsApp → n8n lo guarda → Claude prepara un borrador → te llega un correo → tocas **Revisar y decidir**, editas si quieres y eliges **Enviar** o **No enviar** → solo entonces sale el mensaje.
+Cliente escribe por WhatsApp → n8n lo guarda → Claude prepara un borrador → te llega a Telegram → tocas **Enviar**, **Editar** o **No enviar** → solo entonces sale el mensaje.
 
 ## Cómo entra cada canal
 
@@ -10,7 +10,7 @@ Cliente escribe por WhatsApp → n8n lo guarda → Claude prepara un borrador �
 | Anuncios de Facebook e Instagram | Anuncio "Clic a WhatsApp" | Listo para conectar |
 | Mensajes directos de Facebook e Instagram | Respuesta automática de Meta con tu enlace `https://wa.me/TU_NUMERO` | Se configura en Meta |
 | TikTok | Tu enlace de WhatsApp en el perfil o el anuncio | Se configura en TikTok |
-| Formularios de Facebook, Instagram o TikTok | Te avisa por correo y tú contactas al cliente | Nodos incluidos, desactivados |
+| Formularios de Facebook, Instagram o TikTok | Te avisa por Telegram y tú contactas al cliente | Nodos incluidos, desactivados |
 | Facebook Marketplace | Manual: invita al cliente a tu WhatsApp | Sin conexión automática |
 
 El cliente tiene que escribir primero. WhatsApp solo permite respuestas libres durante 24 horas desde su último mensaje, y las plantillas de marketing no se entregan a números de EE. UU.
@@ -26,9 +26,10 @@ Las claves se pegan solo en **n8n → Credentials**. Nunca en un chat ni en este
    - Nodo `WhatsApp`: App ID y App Secret.
    - Nodo `Enviar WhatsApp`: token permanente e ID de la cuenta de WhatsApp Business.
    - Nodo `Claude redacta`: clave de API de console.anthropic.com (se paga aparte de la suscripción a Claude).
-   - Los tres nodos de correo: tu cuenta de Gmail.
-5. **Nodo `Configuración`:** tu correo y el Phone Number ID.
-6. **Publica** el flujo. Suscribe además la app a tu cuenta de WhatsApp Business (WABA); n8n no lo hace por ti. Pasos: https://docs.n8n.io/integrations/builtin/trigger-nodes/n8n-nodes-base.whatsapptrigger
+   - Nodos de Telegram: el token de tu bot, creado con @BotFather. Escríbele primero al bot.
+   - Nodo `Respaldo por correo`: tu cuenta de Gmail. Solo se usa si Telegram falla.
+5. **Nodo `Configuración`:** tu correo, tu número de chat de Telegram y el Phone Number ID. Pon el mismo número de Telegram en `Botón de Telegram` → User IDs, para que solo tú puedas aprobar.
+6. **Publica** el flujo. Si lo cambias después, apágalo y vuelve a publicarlo; si solo lo republicas, Meta puede dejar de mandar mensajes. Suscribe además la app a tu cuenta de WhatsApp Business (WABA); n8n no lo hace por ti. Pasos: https://docs.n8n.io/integrations/builtin/trigger-nodes/n8n-nodes-base.whatsapptrigger
 7. **Prueba** escribiendo desde otro teléfono antes de poner el número en un anuncio.
 
 ## Qué hace por seguridad
@@ -36,8 +37,8 @@ Las claves se pegan solo en **n8n → Credentials**. Nunca en un chat ni en este
 - Sin tu "Enviar" no sale nada. Si pasan 23 horas, caduca y te avisa.
 - Si el cliente vuelve a escribir, el borrador viejo ya no se puede enviar; te llega otro.
 - Si escribe STOP o BAJA, deja de preparar respuestas. START o ALTA lo reactiva.
-- Si Claude o WhatsApp fallan, te avisa por correo.
-- Quien tenga el enlace del correo puede aprobar ese mensaje: no lo reenvíes.
+- Si Claude o WhatsApp fallan, te avisa por Telegram.
+- Los botones solo funcionan con tu usuario de Telegram. Quien tenga el enlace de **Editar** puede aprobar ese mensaje: no lo reenvíes.
 
 ## Límites
 

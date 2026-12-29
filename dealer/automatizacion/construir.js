@@ -145,10 +145,20 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeA
 const charla = lead.historial.slice(-8).map((m) => '<p><b>' + (m.quien === 'cliente' ? 'Cliente' : 'Tú') + ':</b> ' + esc(m.texto) + '</p>').join('');
 const alertas = ia.alertas.length ? '<p><b>Revisa:</b></p><ul>' + ia.alertas.map((a) => '<li>' + esc(a) + '</li>').join('') + '</ul>' : '';
 const contacto = lead.telefono.startsWith('sin-telefono') ? 'sin teléfono' : '+' + lead.telefono;
+// Telegram admite 4096 caracteres: se recorta la charla, nunca el borrador sin avisar.
+const corto = (t, n) => { const c = [...String(t ?? '')]; return escT(c.length > n ? c.slice(0, n - 1).join('') + '…' : c.join('')); };
+const escT = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const aviso = '<b>' + corto(lead.nombre || 'Sin nombre', 60) + '</b> · ' + escT(contacto) + '\\n' + escT(lead.canal) + ' · interés ' + ia.interes
+  + '\\n\\n' + corto(ia.resumen, 400)
+  + (ia.alertas.length ? '\\n\\n<b>⚠️ Revisa:</b>\\n' + ia.alertas.slice(0, 4).map((a) => '• ' + corto(a, 200)).join('\\n') : '')
+  + '\\n\\n<b>Cliente:</b> ' + corto(lead.texto, 600)
+  + '\\n\\n<b>Borrador:</b>\\n' + (ia.borrador ? corto(ia.borrador, 1500) : '(vacío)')
+  + ([...ia.borrador].length > 1500 ? '\\n<b>El borrador es más largo. Toca Editar para leerlo completo.</b>' : '');
 return [{ json: {
   ...lead, ...ia,
   detalle: '<p><b>' + esc(lead.nombre || 'Sin nombre') + '</b> · ' + esc(contacto) + ' · ' + esc(lead.canal) + ' · interés ' + ia.interes + '</p><p>' + esc(ia.resumen) + '</p>' + alertas + '<hr>' + charla,
   borrador_html: esc(ia.borrador),
+  telegram: aviso,
   asunto: ('Lead: ' + (lead.nombre || contacto) + ' (interés ' + ia.interes + ')').replace(/[\\r\\n]+/g, ' '),
   enlace_whatsapp: lead.telefono.startsWith('sin-telefono') ? '' : 'https://wa.me/' + lead.telefono + '?text=' + encodeURIComponent(ia.borrador),
 } }];`;
@@ -160,7 +170,8 @@ const filas = $input.all().map((i) => i.json).filter((f) => f.direccion === 'ent
 const copias = new Set(filas.filter((f) => f.id <= lead.ultimo_id).map((f) => f.msg_id));
 const hayNuevo = filas.some((f) => f.id > lead.ultimo_id && !copias.has(f.msg_id));
 const ultimoWhatsapp = filas.filter((f) => f.canal === 'whatsapp').sort((a, b) => a.id - b.id).pop();
-const mensaje = String(respuesta['Mensaje'] || '').trim();
+// El botón "Enviar" de Telegram no manda texto: sale el borrador tal cual. Si editaste, sale tu texto.
+const mensaje = String(respuesta['Mensaje'] ?? lead.borrador).trim();
 let motivo = '';
 if (!respuesta['Decisión']) motivo = 'Pasaron 23 horas sin autorización.';
 else if (respuesta['Decisión'] !== 'Enviar') return [];
@@ -212,6 +223,24 @@ const correo = (name, subject, message, position) => ({
   name, type: 'n8n-nodes-base.gmail', typeVersion: 2.2, position, webhookId: id(900 + position[0] % 97),
   parameters: { resource: 'message', operation: 'send', sendTo: "={{ $('Configuración').first().json.correo_dueno }}", subject, emailType: 'html', message, options: { appendAttribution: false } },
 });
+const telegram = (name, text, position, mas = {}, extra = {}) => ({
+  name, type: 'n8n-nodes-base.telegram', typeVersion: 1.2, position, webhookId: id(950 + position[0] % 47), ...mas,
+  parameters: { resource: 'message', operation: 'sendMessage', chatId: "={{ $('Configuración').first().json.telegram_chat_id }}", text, ...extra, additionalFields: { appendAttribution: false, disable_web_page_preview: true, parse_mode: 'HTML' } },
+});
+const botones = (filas) => ({ replyMarkup: 'inlineKeyboard', inlineKeyboard: { rows: filas.map((f) => ({ row: { buttons: f.map(([text, additionalFields]) => ({ text, additionalFields })) } })) } });
+const LEER_BOTON = `// Solo llegan pulsaciones de tu usuario de Telegram.
+const q = $input.first().json.callback_query || {};
+const opcion = { enviar: 'Enviar', no: 'No enviar' }[q.data];
+const enlaces = (q.message?.reply_markup?.inline_keyboard || []).flat().map((b) => b.url || '');
+const formulario = enlaces.find((u) => u.includes('/form-waiting/'));
+if (!opcion || !formulario) return [];
+const escT = (t) => String(t || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+return [{ json: { opcion, formulario, consulta: q.id, chat: q.message.chat.id, mensaje: q.message.message_id, texto: escT([...String(q.message.text || '')].slice(0, 3900).join('')) } }];`;
+const editar = (name, final, position) => ({
+  name, type: 'n8n-nodes-base.telegram', typeVersion: 1.2, position, webhookId: id(970 + position[1] % 23), onError: 'continueRegularOutput',
+  parameters: { resource: 'message', operation: 'editMessageText', messageType: 'message', chatId: "={{ $('Leer botón').first().json.chat }}", messageId: "={{ $('Leer botón').first().json.mensaje }}", replyMarkup: 'none',
+    text: "={{ $('Leer botón').first().json.texto }}\n\n" + final, additionalFields: { parse_mode: 'HTML', disable_web_page_preview: true } },
+});
 const BOTON = 'style="background:#128c7e;color:#fff;padding:12px 18px;border-radius:6px;text-decoration:none"';
 
 // ---------- Flujo principal ----------
@@ -227,6 +256,7 @@ const principal = flujo('Leads WhatsApp con autorización', [
   { name: 'Un lead', type: 'n8n-nodes-base.executeWorkflowTrigger', typeVersion: 1.1, position: [0, 700], parameters: { inputSource: 'passthrough' } },
   { name: 'Configuración', type: 'n8n-nodes-base.set', typeVersion: 3.4, position: [220, 700], parameters: { assignments: { assignments: [
     { id: 'correo', name: 'correo_dueno', type: 'string', value: 'PON_AQUI_TU_CORREO' },
+    { id: 'telegram', name: 'telegram_chat_id', type: 'string', value: 'PON_AQUI_TU_CHAT_DE_TELEGRAM' },
     { id: 'numero', name: 'phone_number_id', type: 'string', value: 'PON_AQUI_EL_PHONE_NUMBER_ID' },
     { id: 'modelo', name: 'modelo', type: 'string', value: 'claude-opus-5-6' },
   ] }, options: {} } },
@@ -242,7 +272,11 @@ const principal = flujo('Leads WhatsApp con autorización', [
   codigo('Armar borrador', BORRADOR, [1760, 700]),
   si('¿WhatsApp permite responder?', '={{ $json.puede_enviar }}', [1980, 700]),
 
-  correo('Pedirte autorización', '={{ $json.asunto }}', `={{ $json.detalle }}<hr><p><b>Borrador:</b></p><p>{{ $json.borrador_html }}</p><p><a ${BOTON} href="{{ $execution.resumeFormUrl }}">Revisar y decidir</a></p><p>No se envía nada hasta que lo autorices.</p>`, [2200, 600]),
+  telegram('Pedirte por Telegram', '={{ $json.telegram }}', [2200, 600], { onError: 'continueErrorOutput' }, botones([
+    [['✅ Enviar', { callback_data: 'enviar' }], ['❌ No enviar', { callback_data: 'no' }]],
+    [['✏️ Editar', { url: '={{ $execution.resumeFormUrl }}' }]],
+  ])),
+  correo('Respaldo por correo', "={{ $('Armar borrador').first().json.asunto }}", `={{ $('Armar borrador').first().json.detalle }}<hr><p><b>Borrador:</b></p><p>{{ $('Armar borrador').first().json.borrador_html }}</p><p><a ${BOTON} href="{{ $execution.resumeFormUrl }}">Revisar y decidir</a></p><p>No se envía nada hasta que lo autorices.</p>`, [2200, 420]),
   { name: 'Esperar tu autorización', type: 'n8n-nodes-base.wait', typeVersion: 1.1, position: [2420, 600], webhookId: id(805), parameters: {
     resume: 'form', formTitle: 'Autorizar respuesta', formDescription: "={{ $('Armar borrador').first().json.detalle }}",
     formFields: { values: [
@@ -250,7 +284,7 @@ const principal = flujo('Leads WhatsApp con autorización', [
       { fieldLabel: 'Decisión', fieldType: 'dropdown', fieldOptions: { values: [{ option: 'Enviar' }, { option: 'No enviar' }] }, requiredField: true },
     ] },
     limitWaitTime: true, limitType: 'afterTimeInterval', resumeAmount: 23, resumeUnit: 'hours',
-    options: { appendAttribution: false, respondWithOptions: { values: { respondWith: 'text', formSubmittedText: 'Decisión recibida. Si un mensaje aprobado no se puede enviar, te aviso por correo.' } } },
+    options: { appendAttribution: false, respondWithOptions: { values: { respondWith: 'text', formSubmittedText: 'Decisión recibida. Si un mensaje aprobado no se puede enviar, te aviso por Telegram.' } } },
   } },
   leer('Releer conversación', 'leads_mensajes', 'telefono', "={{ $('Armar borrador').first().json.telefono }}", [2640, 600]),
   codigo('Revisar decisión', REVISAR, [2860, 600]),
@@ -262,8 +296,18 @@ const principal = flujo('Leads WhatsApp con autorización', [
     telefono: "={{ $('Revisar decisión').first().json.telefono }}", nombre: "={{ $('Revisar decisión').first().json.nombre }}", direccion: 'saliente',
     texto: "={{ $('Revisar decisión').first().json.mensaje }}", msg_id: '={{ $json.messages[0].id }}', canal: 'whatsapp', fecha: '={{ $now.toISO() }}',
   }, [3520, 500]),
-  correo('Avisar que no se envió', "=No se envió: {{ $('Armar borrador').first().json.asunto }}", "=<p>{{ $('Revisar decisión').first().json.motivo || 'WhatsApp devolvió un error o no contestó. Revisa el chat antes de volver a escribir, por si llegó.' }}</p>", [3520, 700]),
-  correo('Avisarte del lead', '={{ $json.asunto }}', `={{ $json.detalle }}<hr><p>Este cliente todavía no te escribió por WhatsApp, así que el sistema no puede escribirle. Contáctalo tú si dio permiso.</p><p><b>Borrador:</b></p><p>{{ $json.borrador_html }}</p>{{ $json.enlace_whatsapp ? '<p><a ${BOTON} href="' + $json.enlace_whatsapp + '">Abrir en mi WhatsApp</a></p>' : '' }}`, [2200, 820]),
+  telegram('Confirmarte el envío', "=✅ Enviado por WhatsApp a <b>{{ ($('Revisar decisión').first().json.nombre || 'cliente').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') }}</b> (+{{ $('Revisar decisión').first().json.telefono }})", [3740, 500], { onError: 'continueRegularOutput' }),
+  telegram('Avisar que no se envió', "=⚠️ <b>No se envió</b> a +{{ $('Revisar decisión').first().json.telefono }}\n{{ $('Revisar decisión').first().json.motivo || 'WhatsApp devolvió un error o no contestó. Revisa el chat antes de volver a escribir, por si llegó.' }}", [3520, 700], { retryOnFail: true, maxTries: 3, waitBetweenTries: 3000 }),
+  telegram('Avisarte del lead', '={{ $json.telegram }}\n\nEste cliente todavía no te escribió por WhatsApp, así que el sistema no puede escribirle. Contáctalo tú si dio permiso.{{ $json.enlace_whatsapp ? \'\\n\\n<a href="\' + $json.enlace_whatsapp + \'">Abrir en mi WhatsApp</a>\' : \'\' }}', [2200, 820], { retryOnFail: true, maxTries: 3, waitBetweenTries: 3000 }),
+
+  { name: 'Botón de Telegram', type: 'n8n-nodes-base.telegramTrigger', typeVersion: 1.5, position: [0, 1200], webhookId: id(806), parameters: { updates: ['callback_query'], additionalFields: { userIds: 'PON_AQUI_TU_CHAT_DE_TELEGRAM' } } },
+  codigo('Leer botón', LEER_BOTON, [220, 1200]),
+  { name: 'Registrar decisión', type: 'n8n-nodes-base.httpRequest', typeVersion: 4.2, position: [440, 1200], onError: 'continueErrorOutput', notes: 'Sin reintentos, para no decidir dos veces',
+    parameters: { method: 'POST', url: '={{ $json.formulario }}', sendBody: true, contentType: 'multipart-form-data', bodyParameters: { parameters: [{ parameterType: 'formData', name: 'field-1', value: '={{ $json.opcion }}' }] }, options: { timeout: 20000, response: { response: { responseFormat: 'text' } } } } },
+  // n8n contesta JSON si aceptó la decisión, y una página HTML si el borrador ya estaba decidido o vencido.
+  si('¿Decisión aceptada?', '={{ !/^\\s*</.test(String($json.data ?? "")) }}', [660, 1200]),
+  editar('Marcar decisión', "<b>Elegiste: {{ $('Leer botón').first().json.opcion }}</b>", [880, 1100]),
+  editar('Marcar inactivo', '<b>Este borrador ya se decidió o venció.</b>', [880, 1300]),
 ], [
   ['WhatsApp', 'Leer WhatsApp'], ['Leer WhatsApp', 'Guardar entrante'],
   ['Formulario Facebook e Instagram', 'Leer formulario'], ['TikTok y otros', 'Leer formulario'], ['Leer formulario', 'Guardar entrante'],
@@ -271,10 +315,11 @@ const principal = flujo('Leads WhatsApp con autorización', [
   ['Un lead', 'Configuración'], ['Configuración', 'Esperar 45 segundos'], ['Esperar 45 segundos', 'Leer conversación'],
   ['Leer conversación', 'Preparar conversación'], ['Preparar conversación', 'Leer inventario'], ['Leer inventario', 'Preparar petición'],
   ['Preparar petición', 'Claude redacta'], ['Claude redacta', 'Armar borrador'], ['Armar borrador', '¿WhatsApp permite responder?'],
-  ['¿WhatsApp permite responder?', 'Pedirte autorización', 0], ['¿WhatsApp permite responder?', 'Avisarte del lead', 1],
-  ['Pedirte autorización', 'Esperar tu autorización'], ['Esperar tu autorización', 'Releer conversación'], ['Releer conversación', 'Revisar decisión'],
+  ['¿WhatsApp permite responder?', 'Pedirte por Telegram', 0], ['¿WhatsApp permite responder?', 'Avisarte del lead', 1],
+  ['Pedirte por Telegram', 'Esperar tu autorización', 0], ['Pedirte por Telegram', 'Respaldo por correo', 1], ['Respaldo por correo', 'Esperar tu autorización'], ['Esperar tu autorización', 'Releer conversación'], ['Releer conversación', 'Revisar decisión'],
   ['Revisar decisión', '¿Enviar?'], ['¿Enviar?', 'Enviar WhatsApp', 0], ['¿Enviar?', 'Avisar que no se envió', 1],
-  ['Enviar WhatsApp', 'Guardar enviado', 0], ['Enviar WhatsApp', 'Avisar que no se envió', 1],
+  ['Enviar WhatsApp', 'Guardar enviado', 0], ['Enviar WhatsApp', 'Avisar que no se envió', 1], ['Guardar enviado', 'Confirmarte el envío'],
+  ['Botón de Telegram', 'Leer botón'], ['Leer botón', 'Registrar decisión'], ['Registrar decisión', '¿Decisión aceptada?', 0], ['¿Decisión aceptada?', 'Marcar decisión', 0], ['¿Decisión aceptada?', 'Marcar inactivo', 1], ['Registrar decisión', 'Marcar inactivo', 1],
 ]);
 
 // ---------- Flujo que crea las tablas (se ejecuta una vez) ----------
