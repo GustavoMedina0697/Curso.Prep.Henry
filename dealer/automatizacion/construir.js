@@ -1,4 +1,4 @@
-// Genera los dos flujos de n8n que se importan: node construir.js
+// Genera los flujos de n8n que se importan: node construir.js
 // No pongas aquí correos, teléfonos ni precios mínimos: el repositorio es público.
 const fs = require('fs');
 const path = require('path');
@@ -97,6 +97,14 @@ for (const { json } of $input.all()) {
 }
 return salida;`;
 
+// Los mensajes que el dueño escribe en su app llegan con msg_id "app:". Los primeros 5 segundos no cuentan:
+// así un saludo automático de WhatsApp Business no se toma por una respuesta del dueño.
+const CONTESTADO = `const contestado = (filas) => {
+  const fechas = (d) => filas.filter(d).map((f) => Date.parse(f.fecha));
+  const cliente = Math.max(0, ...fechas((f) => f.direccion === 'entrante'));
+  return fechas((f) => String(f.msg_id).startsWith('app:')).some((t) => t > cliente + 5000);
+};`;
+
 const PREPARAR = `const actual = $('Un lead').first().json;
 const filas = $input.all().map((i) => i.json).filter((f) => f.id).sort((a, b) => a.id - b.id);
 // Meta puede entregar el mismo mensaje dos veces: solo cuenta la primera copia.
@@ -111,6 +119,8 @@ const ALTA = /^\\W*(start|alta)\\W*$/i;
 let baja = false;
 for (const f of entrantes) { if (BAJA.test(f.texto)) baja = true; else if (ALTA.test(f.texto)) baja = false; }
 if (baja) return [];
+${CONTESTADO}
+if (contestado(mensajes)) return [];
 const ultimoWhatsapp = entrantes.filter((f) => f.canal === 'whatsapp').pop();
 return [{ json: {
   telefono: actual.telefono, nombre: actual.nombre, canal: actual.canal, texto: actual.texto, ultimo_id: actual.id,
@@ -166,17 +176,21 @@ return [{ json: {
 const REVISAR = `// Última barrera: solo sale un mensaje si tú elegiste "Enviar" y nada cambió mientras esperaba.
 const lead = $('Armar borrador').first().json;
 const respuesta = $('Esperar tu autorización').first().json;
-const filas = $input.all().map((i) => i.json).filter((f) => f.direccion === 'entrante');
+const todas = $input.all().map((i) => i.json);
+${CONTESTADO}
+const filas = todas.filter((f) => f.direccion === 'entrante');
 const copias = new Set(filas.filter((f) => f.id <= lead.ultimo_id).map((f) => f.msg_id));
 const hayNuevo = filas.some((f) => f.id > lead.ultimo_id && !copias.has(f.msg_id));
 const ultimoWhatsapp = filas.filter((f) => f.canal === 'whatsapp').sort((a, b) => a.id - b.id).pop();
 // El botón "Enviar" de Telegram no manda texto: sale el borrador tal cual. Si editaste, sale tu texto.
 const mensaje = String(respuesta['Mensaje'] ?? lead.borrador).trim();
 let motivo = '';
-if (!respuesta['Decisión']) motivo = 'Pasaron 23 horas sin autorización.';
+if (!respuesta['Decisión'] && contestado(todas)) return [];
+else if (!respuesta['Decisión']) motivo = 'Pasaron 23 horas sin autorización.';
 else if (respuesta['Decisión'] !== 'Enviar') return [];
 else if (!mensaje) motivo = 'El mensaje estaba vacío.';
-else if (mensaje.length > 4096) motivo = 'El mensaje pasa de 4096 caracteres.';
+else if (Buffer.byteLength(mensaje) > 4096) motivo = 'El mensaje es demasiado largo para WhatsApp.';
+else if (contestado(todas)) motivo = 'Ya le contestaste tú desde WhatsApp.';
 else if (hayNuevo) motivo = 'El cliente escribió otra vez. Usa el borrador más reciente que te llegó.';
 else if (!ultimoWhatsapp || Date.now() - Date.parse(ultimoWhatsapp.fecha) >= 24 * 3600e3) motivo = 'Ya pasaron 24 horas desde el último mensaje del cliente y WhatsApp no permite responder.';
 return [{ json: { telefono: lead.telefono, nombre: lead.nombre, canal: lead.canal, mensaje, enviar: !motivo, motivo } }];`;
@@ -322,6 +336,77 @@ const principal = flujo('Leads WhatsApp con autorización', [
   ['Botón de Telegram', 'Leer botón'], ['Leer botón', 'Registrar decisión'], ['Registrar decisión', '¿Decisión aceptada?', 0], ['¿Decisión aceptada?', 'Marcar decisión', 0], ['¿Decisión aceptada?', 'Marcar inactivo', 1], ['Registrar decisión', 'Marcar inactivo', 1],
 ]);
 
+// ---------- El mismo flujo, con el número conectado por Telnyx (coexistencia con la app) ----------
+const LEER_TELNYX = `// La clave pública de Telnyx no es secreta: solo sirve para comprobar que el aviso viene de ellos.
+const CLAVE_PUBLICA = 'PON_AQUI_LA_CLAVE_PUBLICA_DE_TELNYX';
+const crypto = require('crypto');
+const clave = crypto.createPublicKey({ format: 'der', type: 'spki', key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(CLAVE_PUBLICA, 'base64')]) });
+const salida = [];
+for (const [i, { json }] of $input.all().entries()) {
+  const cuerpo = await this.helpers.getBinaryDataBuffer(i, 'data');
+  const firma = Buffer.from(String(json.headers['telnyx-signature-ed25519'] || ''), 'base64');
+  const firmado = Buffer.concat([Buffer.from(json.headers['telnyx-timestamp'] + '|'), cuerpo]);
+  if (!crypto.verify(null, firmado, clave, firma)) throw new Error('La firma no es de Telnyx. Revisa la clave pública.');
+  const { event_type: evento, payload: p = {}, occurred_at } = JSON.parse(cuerpo.toString('utf8')).data || {};
+  if (p.type !== 'WHATSAPP') continue;
+  const numero = (t) => String(t?.phone_number ?? t ?? '').replace(/\\D/g, '');
+  const destino = Array.isArray(p.to) ? p.to[0] : p.to;
+  if (evento === 'message.finalized') {
+    if (/fail|undeliver/.test(destino?.status || '')) salida.push({ json: { mensaje: false, telefono: numero(destino) } });
+    continue;
+  }
+  const propio = evento === 'message.echo';
+  if (!propio && evento !== 'message.received') continue;
+  let m = p.body || {};
+  if (['revoke', 'reaction', 'system'].includes(m.type)) continue;
+  const editado = m.type === 'edit';
+  const id = m.foreign_id || p.id;
+  const fecha = new Date(Number(m.timestamp) * 1000 || occurred_at).toISOString();
+  if (editado) m = m.edit?.message || {};
+  const contenido = m.text?.body || m.button?.text || m.interactive?.button_reply?.title || m.interactive?.list_reply?.title || m[m.type]?.caption
+    || (propio ? '[El dealer envió un mensaje de tipo ' : '[El cliente envió un mensaje de tipo ') + (m.type || 'desconocido') + '. Ábrelo en WhatsApp.]';
+  const anuncio = m.referral?.headline ? '[Viene del anuncio: ' + m.referral.headline + '] ' : '';
+  salida.push({ json: {
+    mensaje: true, telefono: numero(propio ? destino : p.from) || 'sin-telefono:' + id, nombre: '',
+    direccion: propio ? 'saliente' : 'entrante', texto: anuncio + (editado ? '[Corrigió su mensaje] ' : '') + contenido,
+    msg_id: (propio ? 'app:' : '') + id, canal: 'whatsapp', fecha,
+  } });
+}
+return salida;`;
+
+function conTelnyx(base) {
+  const f = JSON.parse(JSON.stringify(base));
+  const nodo = (n) => f.nodes.find((x) => x.name === n);
+  f.name = 'Leads WhatsApp con autorización (Telnyx)';
+  Object.assign(nodo('WhatsApp'), { type: 'n8n-nodes-base.webhook', typeVersion: 2, parameters: { httpMethod: 'POST', path: 'PON_AQUI_UNA_RUTA_LARGA_AL_AZAR', options: { rawBody: true } } });
+  nodo('Leer WhatsApp').parameters.jsCode = LEER_TELNYX;
+  nodo('Procesar cada lead').position = [880, 100];
+  const datos = nodo('Configuración').parameters.assignments.assignments;
+  datos.splice(datos.findIndex((a) => a.name === 'phone_number_id'), 1,
+    { id: 'numero', name: 'numero_whatsapp', type: 'string', value: 'PON_AQUI_TU_NUMERO_CON_+1' },
+    { id: 'perfil', name: 'messaging_profile_id', type: 'string', value: 'PON_AQUI_EL_MESSAGING_PROFILE_ID' });
+  Object.assign(nodo('Enviar WhatsApp').parameters, {
+    url: 'https://api.telnyx.com/v2/messages/whatsapp', authentication: 'genericCredentialType', genericAuthType: 'httpBearerAuth',
+    jsonBody: "={{ JSON.stringify({ from: $('Configuración').first().json.numero_whatsapp, to: '+' + $json.telefono, messaging_profile_id: $('Configuración').first().json.messaging_profile_id, whatsapp_message: { type: 'text', text: { body: $json.mensaje } } }) }}",
+  });
+  delete nodo('Enviar WhatsApp').parameters.nodeCredentialType;
+  nodo('Guardar enviado').parameters.columns.value.msg_id = '={{ $json.data.id }}';
+  nodo('Confirmarte el envío').parameters.text += '\nSi WhatsApp no lo entrega, te aviso.';
+  const fallo = telegram('Avisar entrega fallida', '=⚠️ <b>WhatsApp no entregó</b> un mensaje a +{{ $json.telefono }}. Escríbele tú desde la app.', [660, -100], { retryOnFail: true, maxTries: 3, waitBetweenTries: 3000 });
+  fallo.parameters.chatId = 'PON_AQUI_TU_CHAT_DE_TELEGRAM';
+  const nuevos = [si('¿Es un mensaje?', '={{ $json.mensaje }}', [440, -60]), si('¿Escribió el cliente?', "={{ $json.direccion === 'entrante' }}", [660, 100]), fallo];
+  nuevos.forEach((n) => f.nodes.push({ id: id(f.nodes.length + 1), ...n }));
+  const a = (node) => ({ node, type: 'main', index: 0 });
+  Object.assign(f.connections, {
+    'Leer WhatsApp': { main: [[a('¿Es un mensaje?')]] },
+    '¿Es un mensaje?': { main: [[a('Guardar entrante')], [a('Avisar entrega fallida')]] },
+    'Guardar entrante': { main: [[a('¿Escribió el cliente?')]] },
+    '¿Escribió el cliente?': { main: [[a('Procesar cada lead')], []] },
+  });
+  return f;
+}
+const telnyx = conTelnyx(principal);
+
 // ---------- Flujo que crea las tablas (se ejecuta una vez) ----------
 const crear = (name, tableName, columnas, position) => ({
   name, type: 'n8n-nodes-base.dataTable', typeVersion: 1.1, position, executeOnce: true,
@@ -333,9 +418,9 @@ const preparacion = flujo('Leads: crear tablas (ejecutar una vez)', [
   crear('Tabla de inventario', 'leads_inventario', { stock: 'string', vehiculo: 'string', precio: 'number', millas: 'number', detalles: 'string', disponible: 'boolean' }, [440, 0]),
 ], [['Ejecutar', 'Tabla de mensajes'], ['Tabla de mensajes', 'Tabla de inventario']]);
 
-module.exports = { principal, preparacion };
+module.exports = { principal, telnyx, preparacion };
 if (require.main === module) {
-  for (const [archivo, f] of [['1-crear-tablas.json', preparacion], ['2-leads-whatsapp.json', principal]]) {
+  for (const [archivo, f] of [['1-crear-tablas.json', preparacion], ['2-leads-whatsapp.json', principal], ['3-leads-telnyx.json', telnyx]]) {
     fs.writeFileSync(path.join(__dirname, archivo), JSON.stringify(f, null, 2) + '\n');
     console.log('Creado', archivo);
   }

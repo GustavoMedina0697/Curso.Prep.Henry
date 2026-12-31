@@ -47,3 +47,12 @@ Las claves se pegan solo en **n8n → Credentials**. Nunca en un chat ni en este
 - Las conversaciones quedan en tu n8n, en la tabla `leads_mensajes`.
 
 Para cambiar el tono o las reglas, edita `construir.js` y ejecuta `node construir.js`.
+
+## Con tu número de siempre (Telnyx)
+`3-leads-telnyx.json` es el mismo flujo, pero recibe y envía por Telnyx, para que el número siga también en la app WhatsApp Business (coexistencia).
+
+- Si contestas desde la app, no se manda un borrador encima.
+- Comprueba la firma de Telnyx antes de leer un aviso.
+- Si WhatsApp no entrega un mensaje, te avisa por Telegram.
+- Hay que llenar cada `PON_AQUI_...` y crear en n8n una credencial **Bearer Auth** con la API key de Telnyx para **Enviar WhatsApp**.
+- No lo publiques a la vez que `2-leads-whatsapp.json`: un bot de Telegram solo puede avisar a un flujo.
